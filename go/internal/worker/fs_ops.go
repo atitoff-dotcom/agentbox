@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"go/parser"
+	"go/token"
 	"hash/fnv"
 	"io"
 	"io/fs"
@@ -93,6 +95,151 @@ func checkPythonSyntax(code string) string {
 	return ""
 }
 
+func checkGoSyntax(content string) string {
+	fset := token.NewFileSet()
+	if _, err := parser.ParseFile(fset, "patch.go", content, 0); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+func checkRustSyntax(content string) string {
+	type bracePos struct {
+		ch   rune
+		line int
+	}
+	var stack []bracePos
+	runes := []rune(content)
+	n := len(runes)
+	line := 1
+	inLineComment := false
+	blockCommentDepth := 0
+	inString := false
+	rawHashes := -1
+
+	for i := 0; i < n; i++ {
+		c := runes[i]
+		if c == '\n' {
+			line++
+			inLineComment = false
+			continue
+		}
+		if inLineComment {
+			continue
+		}
+		if blockCommentDepth > 0 {
+			if c == '/' && i+1 < n && runes[i+1] == '*' {
+				blockCommentDepth++
+				i++
+			} else if c == '*' && i+1 < n && runes[i+1] == '/' {
+				blockCommentDepth--
+				i++
+			}
+			continue
+		}
+		if rawHashes >= 0 {
+			if c == '"' {
+				matched := true
+				for h := 0; h < rawHashes; h++ {
+					if i+1+h >= n || runes[i+1+h] != '#' {
+						matched = false
+						break
+					}
+				}
+				if matched {
+					i += rawHashes
+					rawHashes = -1
+				}
+			}
+			continue
+		}
+		if inString {
+			if c == '\\' {
+				i++
+				continue
+			}
+			if c == '"' {
+				inString = false
+			}
+			continue
+		}
+		if c == '/' && i+1 < n {
+			if runes[i+1] == '/' {
+				inLineComment = true
+				i++
+				continue
+			}
+			if runes[i+1] == '*' {
+				blockCommentDepth = 1
+				i++
+				continue
+			}
+		}
+		if (c == 'r' || c == 'b') && i+1 < n {
+			j := i + 1
+			if c == 'b' && runes[j] == 'r' {
+				j++
+			}
+			if c == 'r' || j > i+1 {
+				hashes := 0
+				for j < n && runes[j] == '#' {
+					hashes++
+					j++
+				}
+				if j < n && runes[j] == '"' {
+					rawHashes = hashes
+					i = j
+					continue
+				}
+			}
+		}
+		if c == '"' {
+			inString = true
+			continue
+		}
+		if c == '\'' {
+			if i+2 < n && runes[i+1] == '\\' {
+				endIdx := i + 3
+				for endIdx < n && endIdx <= i+10 && runes[endIdx] != '\'' && runes[endIdx] != '\n' {
+					endIdx++
+				}
+				if endIdx < n && runes[endIdx] == '\'' {
+					i = endIdx
+					continue
+				}
+			} else if i+2 < n && runes[i+2] == '\'' {
+				i += 2
+				continue
+			}
+			continue
+		}
+		switch c {
+		case '(', '[', '{':
+			stack = append(stack, bracePos{ch: c, line: line})
+		case ')', ']', '}':
+			if len(stack) == 0 {
+				return fmt.Sprintf("unmatched '%c' at line %d", c, line)
+			}
+			top := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if (c == ')' && top.ch != '(') || (c == ']' && top.ch != '[') || (c == '}' && top.ch != '{') {
+				return fmt.Sprintf("mismatched '%c' at line %d (opened '%c' at line %d)", c, line, top.ch, top.line)
+			}
+		}
+	}
+	if blockCommentDepth > 0 {
+		return "unterminated block comment /*"
+	}
+	if inString || rawHashes >= 0 {
+		return "unterminated string literal"
+	}
+	if len(stack) > 0 {
+		top := stack[len(stack)-1]
+		return fmt.Sprintf("unclosed '%c' opened at line %d", top.ch, top.line)
+	}
+	return ""
+}
+
 func validateSyntax(path, oldContent, newContent string) string {
 	ext := strings.ToLower(filepath.Ext(path))
 	switch ext {
@@ -101,6 +248,16 @@ func validateSyntax(path, oldContent, newContent string) string {
 			return ""
 		}
 		return checkPythonSyntax(newContent)
+	case ".go":
+		if oldContent != "" && checkGoSyntax(oldContent) != "" {
+			return ""
+		}
+		return checkGoSyntax(newContent)
+	case ".rs":
+		if oldContent != "" && checkRustSyntax(oldContent) != "" {
+			return ""
+		}
+		return checkRustSyntax(newContent)
 	case ".json":
 		if oldContent != "" {
 			var tmp interface{}
@@ -367,6 +524,10 @@ func CmdPatch(out, errOut io.Writer, path, oldText, newText string, replaceAll, 
 			switch strings.ToLower(filepath.Ext(path)) {
 			case ".py":
 				kind = "Python SyntaxError"
+			case ".go":
+				kind = "Go SyntaxError"
+			case ".rs":
+				kind = "Rust SyntaxError"
 			case ".json":
 				kind = "JSON SyntaxError"
 			}

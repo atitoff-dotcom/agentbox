@@ -68,6 +68,23 @@ print(json.dumps(items))
 	return items, true
 }
 
+func goTypeBaseName(expr ast.Expr) (string, string) {
+	switch t := expr.(type) {
+	case *ast.StarExpr:
+		base, disp := goTypeBaseName(t.X)
+		return base, "*" + disp
+	case *ast.Ident:
+		return t.Name, t.Name
+	case *ast.IndexExpr:
+		base, disp := goTypeBaseName(t.X)
+		return base, disp + "[...]"
+	case *ast.IndexListExpr:
+		base, disp := goTypeBaseName(t.X)
+		return base, disp + "[...]"
+	}
+	return "", ""
+}
+
 func outlineGoNative(filePath, content string) ([]outlineItem, bool) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, filePath, content, 0)
@@ -83,15 +100,10 @@ func outlineGoNative(filePath, content string) ([]outlineItem, bool) {
 			recv := ""
 			name := d.Name.Name
 			if d.Recv != nil && len(d.Recv.List) > 0 {
-				tExpr := d.Recv.List[0].Type
-				if star, ok := tExpr.(*ast.StarExpr); ok {
-					if id, ok := star.X.(*ast.Ident); ok {
-						recv = "(*" + id.Name + ") "
-						name = id.Name + "." + d.Name.Name
-					}
-				} else if id, ok := tExpr.(*ast.Ident); ok {
-					recv = "(" + id.Name + ") "
-					name = id.Name + "." + d.Name.Name
+				base, disp := goTypeBaseName(d.Recv.List[0].Type)
+				if base != "" {
+					recv = "(" + disp + ") "
+					name = base + "." + d.Name.Name
 				}
 			}
 			sig := fmt.Sprintf("func %s%s(...)", recv, d.Name.Name)
@@ -102,18 +114,103 @@ func outlineGoNative(filePath, content string) ([]outlineItem, bool) {
 					if ts, ok := spec.(*ast.TypeSpec); ok {
 						start := fset.Position(ts.Pos()).Line
 						end := fset.Position(ts.End()).Line
+						kind := ""
+						switch ts.Type.(type) {
+						case *ast.StructType:
+							kind = " struct"
+						case *ast.InterfaceType:
+							kind = " interface"
+						}
 						items = append(items, outlineItem{
 							Start: start,
 							End:   end,
 							Name:  ts.Name.Name,
-							Sig:   "type " + ts.Name.Name,
+							Sig:   "type " + ts.Name.Name + kind,
 						})
+						if iface, ok := ts.Type.(*ast.InterfaceType); ok && iface.Methods != nil {
+							for _, m := range iface.Methods.List {
+								if len(m.Names) > 0 {
+									mStart := fset.Position(m.Pos()).Line
+									mEnd := fset.Position(m.End()).Line
+									mName := m.Names[0].Name
+									items = append(items, outlineItem{
+										Start: mStart,
+										End:   mEnd,
+										Name:  ts.Name.Name + "." + mName,
+										Sig:   fmt.Sprintf("  %s.%s(...)", ts.Name.Name, mName),
+									})
+								}
+							}
+						}
 					}
 				}
 			}
 		}
 	}
 	return items, true
+}
+
+var (
+	rsImplRx   = regexp.MustCompile(`^\s*(?:unsafe\s+)?impl(?:<[^>]*>)?\s+(?:[a-zA-Z0-9_:]+\s+for\s+)?([a-zA-Z0-9_]+)`)
+	rsItemRx   = regexp.MustCompile(`^\s*(?:pub(?:\([^)]+\))?\s+)?(?:async\s+|unsafe\s+|const\s+|extern\s+(?:"[^"]+"\s+)?)*(fn|struct|enum|trait|type|mod)\s+([a-zA-Z0-9_]+)`)
+	rsMacroRx  = regexp.MustCompile(`^\s*macro_rules!\s+([a-zA-Z0-9_]+)`)
+)
+
+func outlineRust(content string) []outlineItem {
+	lines := splitLines(content)
+	var items []outlineItem
+	type implCtx struct {
+		target  string
+		endLine int
+	}
+	var implStack []implCtx
+
+	for idx, line := range lines {
+		lineNum := idx + 1
+		for len(implStack) > 0 && lineNum > implStack[len(implStack)-1].endLine {
+			implStack = implStack[:len(implStack)-1]
+		}
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "#[") {
+			continue
+		}
+		if m := rsImplRx.FindStringSubmatch(line); len(m) > 1 {
+			endLn := findBraceBlockEnd(lines, lineNum)
+			sig := strings.TrimSpace(strings.TrimSuffix(trimmed, "{"))
+			if len([]rune(sig)) > 100 {
+				sig = string([]rune(sig)[:100])
+			}
+			items = append(items, outlineItem{Start: lineNum, End: endLn, Name: m[1], Sig: sig})
+			implStack = append(implStack, implCtx{target: m[1], endLine: endLn})
+			continue
+		}
+		if m := rsMacroRx.FindStringSubmatch(line); len(m) > 1 {
+			endLn := findBraceBlockEnd(lines, lineNum)
+			items = append(items, outlineItem{Start: lineNum, End: endLn, Name: m[1], Sig: "macro_rules! " + m[1]})
+			continue
+		}
+		if m := rsItemRx.FindStringSubmatch(line); len(m) > 2 {
+			kind, sym := m[1], m[2]
+			endLn := lineNum
+			if strings.Contains(line, "{") || kind == "fn" || kind == "struct" || kind == "enum" || kind == "trait" || kind == "mod" {
+				if kind != "type" && !strings.HasSuffix(trimmed, ";") {
+					endLn = findBraceBlockEnd(lines, lineNum)
+				}
+			}
+			sig := strings.TrimSpace(strings.TrimSuffix(trimmed, "{"))
+			if len([]rune(sig)) > 100 {
+				sig = string([]rune(sig)[:100])
+			}
+			fullName := sym
+			if len(implStack) > 0 && (kind == "fn" || kind == "type") {
+				owner := implStack[len(implStack)-1].target
+				fullName = owner + "::" + sym
+				sig = fmt.Sprintf("  [%s] %s", fullName, sig)
+			}
+			items = append(items, outlineItem{Start: lineNum, End: endLn, Name: fullName, Sig: sig})
+		}
+	}
+	return items
 }
 
 func findBraceBlockEnd(lines []string, startLine int) int {
@@ -188,6 +285,9 @@ func extractOutlineItems(filePath, content string) []outlineItem {
 		if items, ok := outlineGoNative(filePath, content); ok {
 			return items
 		}
+	}
+	if ext == ".rs" {
+		return outlineRust(content)
 	}
 
 	lines := splitLines(content)
@@ -284,8 +384,10 @@ func CmdGetFn(out, errOut io.Writer, filePath, name string) int {
 	items := extractOutlineItems(filePath, content)
 
 	var matched *outlineItem
+	normQuery := strings.ReplaceAll(name, "::", ".")
 	for i := range items {
-		if items[i].Name == name || strings.HasSuffix(items[i].Name, "."+name) {
+		normItem := strings.ReplaceAll(items[i].Name, "::", ".")
+		if items[i].Name == name || normItem == normQuery || strings.HasSuffix(normItem, "."+normQuery) {
 			matched = &items[i]
 			break
 		}

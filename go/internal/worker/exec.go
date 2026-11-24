@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -136,6 +137,65 @@ func resolveWorkDir(cwd string) string {
 }
 
 // CmdRun executes a shell command silently and returns compact sliced output.
+var (
+	goErrLocRx   = regexp.MustCompile(`^[^\s:]+\.go:\d+(?::\d+)?:`)
+	rustErrRx    = regexp.MustCompile(`^(?:error(?:\[E\d+\])?:|thread '[^']+' panicked at)`)
+	rustArrowRx  = regexp.MustCompile(`^\s*-->\s+[^\s:]+\.rs:\d+:\d+`)
+)
+
+func extractHighSignalFailure(lines []string, maxLines int) []string {
+	if maxLines <= 0 {
+		maxLines = 40
+	}
+	seen := make(map[int]bool)
+	var out []string
+	addRange := func(from, to int) {
+		if from < 0 {
+			from = 0
+		}
+		if to >= len(lines) {
+			to = len(lines) - 1
+		}
+		for i := from; i <= to; i++ {
+			if !seen[i] {
+				seen[i] = true
+				out = append(out, lines[i])
+			}
+		}
+	}
+
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		// Go compiler / go vet / go test failures
+		if goErrLocRx.MatchString(trimmed) ||
+			strings.HasPrefix(trimmed, "--- FAIL:") ||
+			strings.HasPrefix(trimmed, "FAIL\t") ||
+			strings.HasPrefix(trimmed, "panic:") {
+			addRange(i, i+4)
+			continue
+		}
+		// Rust cargo / rustc / cargo test failures
+		if rustErrRx.MatchString(trimmed) ||
+			rustArrowRx.MatchString(line) ||
+			(strings.HasPrefix(trimmed, "---- ") && strings.HasSuffix(trimmed, " stdout ----")) {
+			addRange(i, i+4)
+			continue
+		}
+		// Python pytest / traceback failures
+		if strings.HasPrefix(trimmed, "FAILURES:") ||
+			strings.HasPrefix(trimmed, "ERROR:") ||
+			strings.HasPrefix(trimmed, "Traceback (most recent call last):") ||
+			strings.HasPrefix(trimmed, "E   ") {
+			addRange(i, i+3)
+		}
+	}
+
+	if len(out) > maxLines {
+		out = out[:maxLines]
+	}
+	return out
+}
+
 func CmdRun(out, errOut io.Writer, rawCmd, cwd string, tail, head, timeoutSec int, venv string, silent bool) int {
 	logDir := getLogDir()
 	taskID := fmt.Sprintf("task_%d", time.Now().UnixMilli()%1000000)
@@ -233,6 +293,11 @@ func CmdRun(out, errOut io.Writer, rawCmd, cwd string, tail, head, timeoutSec in
 	tCount := tail
 	if tCount <= 0 {
 		tCount = 15
+	}
+	if hs := extractHighSignalFailure(lines, tCount); len(hs) > 0 {
+		fmt.Fprintf(out, "--- High-Signal Failure Diagnostics (%d lines) ---\n", len(hs))
+		fmt.Fprintln(out, strings.Join(hs, "\n"))
+		return retCode
 	}
 	sliceStart := len(lines) - tCount
 	if sliceStart < 0 {

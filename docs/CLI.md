@@ -129,7 +129,7 @@ agentbox rules --sync
 Extract definitions and signatures without downloading full multi-thousand-line files.
 
 ### `agentbox outline <file>`
-Extracts only class, function, and method signatures with line numbers:
+Extracts only class, struct, trait, interface, function, and method signatures with line numbers (**Python, Go, and Rust**):
 ```bash
 agentbox outline src/gateway.py
 ```
@@ -142,7 +142,7 @@ agentbox outline src/gateway.py
 ```
 
 ### `agentbox get-fn <file> <name>`
-Extracts the exact definition and body of a target function or `Class.method`:
+Extracts the exact definition and body of a target function, `Class.method`, or Rust `Type::method` (**Python, Go, and Rust**):
 ```bash
 agentbox get-fn src/gateway.py handle_connection
 agentbox get-fn src/models.py User.validate_password

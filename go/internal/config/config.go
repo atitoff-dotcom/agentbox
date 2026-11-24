@@ -492,8 +492,8 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 	b.WriteString("### 🧰 AgentBox Toolset:\n\n")
 	b.WriteString("#### 1. Inspect & Navigate\n")
 	b.WriteString("* `agentbox view <file> --start N --end M` (or `--tail N`) — line slice with 1-indexed numbers.\n")
-	b.WriteString("* `agentbox outline <file>` — AST outline of classes/functions (~120 tokens vs 3000).\n")
-	b.WriteString("* `agentbox get-fn <file> <name>` — extracts exact function or `Class.method` definition.\n")
+	b.WriteString("* `agentbox outline <file>` — AST outline of classes/structs/traits/functions for Python, Go, and Rust (~120 tokens vs 3000).\n")
+	b.WriteString("* `agentbox get-fn <file> <name>` — extracts exact function, `Class.method`, or Rust `Type::method` (Python, Go, Rust).\n")
 	b.WriteString("* `agentbox refs <sym>` / `agentbox find-fn <sym>` — locate symbol definitions and usages across project.\n")
 	b.WriteString("* `agentbox tree [path] [--depth N]` — compact directory tree.\n")
 	b.WriteString("* `agentbox grep \"<query>\" [path] [-F] [-l]` — text search (`-F`: exact text, `-l`: file names only).\n")
@@ -503,7 +503,7 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 	b.WriteString("* `agentbox graphify-open [path]` — open interactive graph in local browser (Remote-Compute, Local-Artifact).\n\n")
 
 	b.WriteString("#### 2. Edit, Write & Sync (Safe Payloads: `--file` or `--base64` ONLY)\n")
-	b.WriteString("* `agentbox patch-lines <file> --start N --end M --file <path> | --base64 <b64>` — replaces line slice `[N..M]` with auto-backup & AST check.\n")
+	b.WriteString("* `agentbox patch-lines <file> --start N --end M --file <path> | --base64 <b64>` — replaces line slice `[N..M]` with auto-backup & syntax/AST check (Python, Go, Rust, JSON).\n")
 	b.WriteString("* `agentbox write <file> --file <path> | --base64 <b64> [--append]` / `agentbox write-files` — writes/appends single or multiple files safely.\n")
 	b.WriteString("* `agentbox cp <src> <dest>` — copies file directly between targets or local workspace (`[target:]path`).\n")
 	b.WriteString("* `agentbox patch <file> --old-file <old> --new-file <new>` — atomic search-and-replace.\n")
@@ -511,7 +511,7 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 	b.WriteString("* `agentbox sync status | push | pull [--dry-run] [--force]` — two-way project sync.\n\n")
 
 	b.WriteString("#### 3. Test & Execute (Silent Runners)\n")
-	b.WriteString("* `agentbox test \"<cmd>\" | --file <path> | --base64 <b64>` — silences passing tests, extracts failure tracebacks (prefer `agentbox task <name>` to avoid Windows escaping issues).\n")
+	b.WriteString("* `agentbox test \"<cmd>\" | --file <path> | --base64 <b64>` — silences passing tests, extracts high-signal failure diagnostics for Python, Go, and Rust (prefer `agentbox task <name>`).\n")
 	b.WriteString("* `agentbox run \"<cmd>\" | --file <path> | --base64 <b64>` — silent build/script runner.\n")
 	b.WriteString("* `agentbox spawn \"<cmd>\" | --file <path>` / `agentbox logs <id> -f` / `agentbox kill <id>` — background tasks.\n")
 	b.WriteString("* `agentbox pip <args>` — runs pip in isolated project venv.\n")
