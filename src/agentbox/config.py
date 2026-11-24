@@ -562,8 +562,8 @@ RULE_TEMPLATE = """# 🛡️ MANDATORY PROTOCOL: Local & Remote Execution via Ag
 
 #### 1. Inspect & Navigate
 * `agentbox view <file> --start N --end M` (or `--tail N`) — line slice with 1-indexed numbers.
-* `agentbox outline <file>` — AST outline of classes/functions (~120 tokens vs 3000).
-* `agentbox get-fn <file> <name>` — extracts exact function or `Class.method` definition.
+* `agentbox outline <file>` — AST outline of classes/structs/traits/functions for Python, Go, and Rust (~120 tokens vs 3000).
+* `agentbox get-fn <file> <name>` — extracts exact function, `Class.method`, or Rust `Type::method` (Python, Go, Rust).
 * `agentbox refs <sym>` / `agentbox find-fn <sym>` — locate symbol definitions and usages across project.
 * `agentbox tree [path] [--depth N]` — compact directory tree.
 * `agentbox grep "<query>" [path] [-F] [-l]` — text search (`-F`: exact text, `-l`: file names only).
@@ -573,7 +573,7 @@ RULE_TEMPLATE = """# 🛡️ MANDATORY PROTOCOL: Local & Remote Execution via Ag
 * `agentbox graphify-open [path]` — open interactive graph in local browser (Remote-Compute, Local-Artifact).
 
 #### 2. Edit, Write & Sync (Safe Payloads: `--file` or `--base64` ONLY)
-* `agentbox patch-lines <file> --start N --end M --file <path> | --base64 <b64>` — replaces line slice `[N..M]` with auto-backup & AST check.
+* `agentbox patch-lines <file> --start N --end M --file <path> | --base64 <b64>` — replaces line slice `[N..M]` with auto-backup & syntax/AST check (Python, Go, Rust, JSON).
 * `agentbox write <file> --file <path> | --base64 <b64> [--append]` — writes/appends file safely.
 * `agentbox cp <src> <dest>` — copies file directly between targets or local workspace (`[target:]path`).
 * `agentbox patch <file> --old-file <old> --new-file <new>` — atomic search-and-replace.
@@ -581,7 +581,7 @@ RULE_TEMPLATE = """# 🛡️ MANDATORY PROTOCOL: Local & Remote Execution via Ag
 * `agentbox sync status | push | pull [-t <tgt>] [--dry-run] [--force]` — two-way project sync.
 
 #### 3. Test & Execute (Silent Runners)
-* `agentbox test "<cmd>" | --file <path> | --base64 <b64>` — silences passing tests, extracts failure tracebacks (prefer `agentbox task <name>` to avoid Windows escaping issues).
+* `agentbox test "<cmd>" | --file <path> | --base64 <b64>` — silences passing tests, extracts high-signal failure diagnostics for Python, Go, and Rust (prefer `agentbox task <name>`).
 * `agentbox run "<cmd>" | --file <path> | --base64 <b64>` — silent build/script runner.
 * `agentbox spawn "<cmd>" | --file <path>` / `agentbox logs <id> -f` / `agentbox kill <id>` — background tasks.
 * `agentbox pip <args>` — runs pip in isolated project venv.
