@@ -33,9 +33,13 @@ AgentBox cuts token consumption by **80% to 95%**:
 
 You do not need to memorize or run low-level commands manually. Setup takes 2 simple steps: **configure your project and targets**, then **generate agent instructions**. Your AI assistant handles the rest!
 
-### 1. Install `ai-agentbox`
+### 1. Install `ai-agentbox` (Python or Standalone Go Binary)
 ```bash
 pip install ai-agentbox
+```
+Or build the standalone zero-dependency **Go binary** (with embedded Linux SSH worker & native SSH multiplexer):
+```powershell
+cd go && ./build.ps1
 ```
 
 ### 2. Configure `.agentbox.json`

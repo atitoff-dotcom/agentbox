@@ -400,3 +400,13 @@ agentbox daemon status
 # Stop daemon bridge manually
 agentbox daemon stop
 ```
+
+### Auto-Mode Detection & Path-Bound Session Daemon (`agentbox` vs `agentbox --bridge`)
+
+When `agentbox` is invoked without a subcommand, it automatically detects whether it was launched by an **AI agent / non-interactive subprocess** or a **human in an interactive TTY terminal**, and prints the selected mode along with the exact reason:
+
+* **AI / Non-Interactive Subprocess (`agentbox` or `agentbox --no-bridge`)**:
+  * Starts a detached background session daemon bound to the caller's working directory (`caller_cwd`) and remembers the target project path (`-C <dir>`).
+  * Keeps native SSH connections open across calls (with 15s keepalive) so subsequent `agentbox <cmd>` invocations from the same path execute immediately without reopening SSH sessions.
+* **Human Interactive Terminal (`agentbox` on Windows TTY or `agentbox --bridge`)**:
+  * Launches the interactive Clipboard UI Bridge.

@@ -63,3 +63,12 @@ Thumbs.db
 .agentbox.json
 .agentbox/venv/
 graphify-out/
+
+# Local build & generated rules
+agentbox.exe
+agentbox.md
+agentbox_bridge.md
+build_exe.bat
+.bridge_target.json
+_fix_patch.py
+*.exe~
