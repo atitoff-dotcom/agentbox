@@ -164,7 +164,7 @@ agentbox rules --type claude   # Создаст CLAUDE.md
 agentbox rules --type all      # Создаст все форматы сразу
 
 # Обновить список серверов и задач в уже существующих файлах правил:
-agentbox rules --sync
+agentbox rules
 ```
 
 **Что находится внутри сгенерированного файла:**

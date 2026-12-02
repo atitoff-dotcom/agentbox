@@ -108,7 +108,7 @@ agentbox rules
 
 Если ты позже добавил новые серверы или команды в `.agentbox.json`, просто обнови правила:
 ```bash
-agentbox rules --sync
+agentbox rules
 ```
 
 ---

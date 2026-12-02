@@ -104,7 +104,7 @@ This creates `AGENTS.md` (or `--type cursor` for `.cursorrules`, `--type claude`
 
 Whenever you add or update targets or tasks in `.agentbox.json`, sync your rules in one step:
 ```bash
-agentbox rules --sync
+agentbox rules
 ```
 
 ---

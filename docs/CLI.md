@@ -119,7 +119,7 @@ agentbox rules --type claude    # CLAUDE.md
 agentbox rules --type all       # Generates all three
 
 # Sync target lists and recipes into existing rule files after config changes:
-agentbox rules --sync
+agentbox rules
 ```
 
 ---
