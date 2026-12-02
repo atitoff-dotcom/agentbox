@@ -2,10 +2,9 @@
 
 [English](README.md) | [Русский](README.ru.md)
 
-[![PyPI version](https://img.shields.io/pypi/v/ai-agentbox.svg)](https://pypi.org/project/ai-agentbox/)
+[![Go: 1.21+](https://shields.io)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Python: 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#чистый-python-без-сторонних-зависимостей)
+[![Zero Dependencies](https://shields.io)](#key-architecture-highlights)
 
 **Инструмент для бережливой, безопасной и быстрой работы ИИ-программистов на вашем компьютере и удалённых серверах.**
 
