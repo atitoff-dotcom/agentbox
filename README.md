@@ -32,8 +32,8 @@ AgentBox cuts token consumption by **80% to 95%**:
 
 You do not need to memorize or run low-level commands manually. Setup takes 2 simple steps: **configure your project and targets**, then **generate agent instructions**. Your AI assistant handles the rest!
 
-### 1. Build Standalone Go Binary
-Build the single zero-dependency **Go binary** (with embedded Linux SSH worker & native SSH multiplexer):
+### 1. Download or Build Standalone Go Binary
+Download prebuilt binaries for **Windows, Linux, macOS (Intel & Apple Silicon)** from [GitHub Releases](https://github.com) (or latest CI artifacts), or build from source:
 ```powershell
 cd go && ./build.ps1
 ```

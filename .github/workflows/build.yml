@@ -1,0 +1,60 @@
+name: Build & Release Binaries
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - name: Run Go tests
+        run: go test -v ./...
+
+      - name: Build & compress embedded Linux amd64 worker
+        run: |
+          mkdir -p internal/protocol/embedded
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o internal/protocol/embedded/worker-linux-amd64 ./cmd/agentbox
+          gzip -9 -f internal/protocol/embedded/worker-linux-amd64
+
+      - name: Cross-compile release binaries
+        run: |
+          mkdir -p ../dist
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -tags embed_worker -ldflags="-s -w" -o ../dist/agentbox-windows-amd64.exe ./cmd/agentbox
+          GOOS=linux   GOARCH=amd64 CGO_ENABLED=0 go build -tags embed_worker -ldflags="-s -w" -o ../dist/agentbox-linux-amd64       ./cmd/agentbox
+          GOOS=darwin  GOARCH=amd64 CGO_ENABLED=0 go build -tags embed_worker -ldflags="-s -w" -o ../dist/agentbox-darwin-amd64      ./cmd/agentbox
+          GOOS=darwin  GOARCH=arm64 CGO_ENABLED=0 go build -tags embed_worker -ldflags="-s -w" -o ../dist/agentbox-darwin-arm64      ./cmd/agentbox
+          cd ../dist && sha256sum agentbox-* > checksums.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: agentbox-binaries
+          path: dist/*
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
