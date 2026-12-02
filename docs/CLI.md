@@ -232,6 +232,19 @@ agentbox cp dev:/app/dist/app.whl prod:/var/www/dist/
 ### `agentbox patch <file> --old-file <old> --new-file <new>`
 Replaces an exact code block with automatic syntax check and backup.
 
+### `agentbox mv <src> <dst>`
+Moves or renames a file or directory safely with UTF-8/Cyrillic paths (creates parent directories automatically):
+```bash
+agentbox mv "docs/old name.md" "docs/archive/new name.md"
+```
+
+### `agentbox rm <path>... [-r]`
+Removes files or directories safely with UTF-8 paths (use `-r` for recursive directory removal; blocked on `readonly` targets):
+```bash
+agentbox rm temp.log
+agentbox rm -r "build_cache/"
+```
+
 ### `agentbox rollback <file>`
 Restores previous file version from `.agentbox/backups/`:
 ```bash

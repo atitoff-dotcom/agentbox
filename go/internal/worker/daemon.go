@@ -105,6 +105,27 @@ func DispatchAction(out, errOut io.Writer, action string, args map[string]interf
 		path := argStr(args, "path", "")
 		return CmdRollback(out, errOut, path)
 
+	case "rm":
+		var paths []string
+		if rawList, ok := args["paths"].([]interface{}); ok {
+			for _, v := range rawList {
+				if s, ok := v.(string); ok && s != "" {
+					paths = append(paths, s)
+				}
+			}
+		} else if sList, ok := args["paths"].([]string); ok {
+			paths = append(paths, sList...)
+		} else if single := argStr(args, "path", ""); single != "" {
+			paths = append(paths, single)
+		}
+		recursive := argBool(args, "recursive", false)
+		return CmdRm(out, errOut, paths, recursive)
+
+	case "mv":
+		src := argStr(args, "src", "")
+		dst := argStr(args, "dst", "")
+		return CmdMv(out, errOut, src, dst)
+
 	case "grep":
 		query := argStr(args, "query", "")
 		path := argStr(args, "path", ".")

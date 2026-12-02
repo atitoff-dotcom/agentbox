@@ -18,8 +18,8 @@ import (
 
 var readOnlyBlockedActions = map[string]bool{
 	"write": true, "write-files": true, "patch": true, "patch-lines": true,
-	"rollback": true, "run": true, "py": true, "test": true, "pip": true,
-	"spawn": true, "kill": true,
+	"rollback": true, "rm": true, "mv": true, "run": true, "py": true,
+	"test": true, "pip": true, "spawn": true, "kill": true,
 }
 
 func formatTaskCmd(rawCmd string, taskArgs []string) string {
@@ -171,6 +171,7 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 	if target.Cwd == "" && dirFlag != "" && target.Host == "" {
 		target.Cwd = dirFlag
 	}
+	client.SetSSHConnectTimeout(target.ConnectTimeout)
 
 	if len(rest) == 0 {
 		useBridge, reason := detectLaunchMode(explicitBridge, noBridge)
@@ -725,7 +726,36 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 			return 1
 		}
 		return client.ExecuteAction(target.Host, target.Cwd, "rollback", map[string]interface{}{
-			"path": cmdArgs[len(cmdArgs)-len(cmdArgs)],
+			"path": cmdArgs[0],
+		}, out, errOut)
+
+	case "rm":
+		var rmPaths []string
+		recursive := false
+		for _, a := range cmdArgs {
+			if a == "-r" || a == "-rf" || a == "-fr" || a == "--recursive" {
+				recursive = true
+			} else {
+				rmPaths = append(rmPaths, a)
+			}
+		}
+		if len(rmPaths) == 0 {
+			fmt.Fprintln(errOut, "Usage: agentbox rm <path>... [-r]")
+			return 1
+		}
+		return client.ExecuteAction(target.Host, target.Cwd, "rm", map[string]interface{}{
+			"paths":     rmPaths,
+			"recursive": recursive,
+		}, out, errOut)
+
+	case "mv":
+		if len(cmdArgs) < 2 {
+			fmt.Fprintln(errOut, "Usage: agentbox mv <src> <dst>")
+			return 1
+		}
+		return client.ExecuteAction(target.Host, target.Cwd, "mv", map[string]interface{}{
+			"src": cmdArgs[0],
+			"dst": cmdArgs[1],
 		}, out, errOut)
 
 	case "run", "test":
@@ -833,16 +863,35 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 			"task_id": cmdArgs[len(cmdArgs)-len(cmdArgs)],
 		}, out, errOut)
 
-	case "git-status", "diff", "git-log", "git-view", "git-fn-history":
+	case "git-log":
+		argsMap := map[string]interface{}{"limit": 10}
+		for i := 0; i < len(cmdArgs); i++ {
+			a := cmdArgs[i]
+			if (a == "-n" || a == "--limit") && i+1 < len(cmdArgs) {
+				if v, err := strconv.Atoi(cmdArgs[i+1]); err == nil && v > 0 {
+					argsMap["limit"] = v
+				}
+				i++
+			} else if strings.HasPrefix(a, "-n") && len(a) > 2 {
+				if v, err := strconv.Atoi(a[2:]); err == nil && v > 0 {
+					argsMap["limit"] = v
+				}
+			} else if !strings.HasPrefix(a, "-") {
+				argsMap["path"] = a
+			}
+		}
+		return client.ExecuteAction(target.Host, target.Cwd, "git-log", argsMap, out, errOut)
+
+	case "git-status", "diff", "git-view", "git-fn-history":
 		argsMap := map[string]interface{}{}
 		if len(cmdArgs) > 0 {
-			argsMap["path"] = cmdArgs[len(cmdArgs)-len(cmdArgs)]
+			argsMap["path"] = cmdArgs[0]
 		}
 		if cmdName == "git-fn-history" && len(cmdArgs) > 1 {
-			argsMap["name"] = cmdArgs[len(cmdArgs)-len(cmdArgs)+1]
+			argsMap["name"] = cmdArgs[1]
 		}
 		if cmdName == "git-view" && len(cmdArgs) > 1 {
-			argsMap["rev"] = cmdArgs[len(cmdArgs)-len(cmdArgs)+1]
+			argsMap["rev"] = cmdArgs[1]
 		}
 		return client.ExecuteAction(target.Host, target.Cwd, cmdName, argsMap, out, errOut)
 

@@ -10,23 +10,25 @@ import (
 )
 
 type Target struct {
-	Name     string `json:"name,omitempty"`
-	Host     string `json:"host"`
-	Cwd      string `json:"cwd"`
-	Venv     string `json:"venv"`
-	ReadOnly bool   `json:"readonly"`
+	Name           string `json:"name,omitempty"`
+	Host           string `json:"host"`
+	Cwd            string `json:"cwd"`
+	Venv           string `json:"venv"`
+	ReadOnly       bool   `json:"readonly"`
+	ConnectTimeout int    `json:"connect_timeout,omitempty"`
 }
 
 type Config struct {
-	Host          string            `json:"host"`
-	Cwd           string            `json:"cwd"`
-	Venv          string            `json:"venv"`
-	Timeout       int               `json:"timeout"`
-	Tail          int               `json:"tail"`
-	Tasks         map[string]string `json:"tasks"`
-	DefaultTarget string            `json:"default_target"`
-	Targets       map[string]Target `json:"targets"`
-	ReadOnly      bool              `json:"readonly"`
+	Host           string            `json:"host"`
+	Cwd            string            `json:"cwd"`
+	Venv           string            `json:"venv"`
+	Timeout        int               `json:"timeout"`
+	ConnectTimeout int               `json:"connect_timeout"`
+	Tail           int               `json:"tail"`
+	Tasks          map[string]string `json:"tasks"`
+	DefaultTarget  string            `json:"default_target"`
+	Targets        map[string]Target `json:"targets"`
+	ReadOnly       bool              `json:"readonly"`
 }
 
 func GlobalConfigDir() string {
@@ -119,6 +121,9 @@ func parseTargetMap(v map[string]interface{}) Target {
 	if b, ok := v["read_only"].(bool); ok && b {
 		t.ReadOnly = true
 	}
+	if f, ok := v["connect_timeout"].(float64); ok && f > 0 {
+		t.ConnectTimeout = int(f)
+	}
 	return t
 }
 
@@ -134,6 +139,9 @@ func applyRawToConfig(cfg *Config, raw map[string]interface{}) {
 	}
 	if f, ok := raw["timeout"].(float64); ok && f > 0 {
 		cfg.Timeout = int(f)
+	}
+	if f, ok := raw["connect_timeout"].(float64); ok && f > 0 {
+		cfg.ConnectTimeout = int(f)
 	}
 	if f, ok := raw["tail"].(float64); ok && f > 0 {
 		cfg.Tail = int(f)
@@ -167,10 +175,11 @@ func applyRawToConfig(cfg *Config, raw map[string]interface{}) {
 // LoadConfig loads merged configuration: default -> global -> local.
 func LoadConfig(start string) *Config {
 	cfg := &Config{
-		Timeout: 300,
-		Tail:    15,
-		Tasks:   make(map[string]string),
-		Targets: make(map[string]Target),
+		Timeout:        300,
+		ConnectTimeout: 5,
+		Tail:           15,
+		Tasks:          make(map[string]string),
+		Targets:        make(map[string]Target),
 	}
 
 	if gRaw, err := parseRawConfig(GlobalConfigFile()); err == nil {
@@ -198,21 +207,27 @@ func ResolveTarget(target string, cfg *Config) Target {
 	if tClean != "" {
 		if t, ok := cfg.Targets[tClean]; ok {
 			t.Name = tClean
+			if t.ConnectTimeout <= 0 {
+				t.ConnectTimeout = cfg.ConnectTimeout
+			}
 			return t
 		}
 		if strings.EqualFold(tClean, "local") {
-			return Target{Name: "local"}
+			return Target{Name: "local", ConnectTimeout: cfg.ConnectTimeout}
 		}
-		return Target{Name: tClean, Host: tClean}
+		return Target{Name: tClean, Host: tClean, ConnectTimeout: cfg.ConnectTimeout}
 	}
 
 	if cfg.DefaultTarget != "" {
 		if t, ok := cfg.Targets[cfg.DefaultTarget]; ok {
 			t.Name = cfg.DefaultTarget
+			if t.ConnectTimeout <= 0 {
+				t.ConnectTimeout = cfg.ConnectTimeout
+			}
 			return t
 		}
 		if strings.EqualFold(cfg.DefaultTarget, "local") {
-			return Target{Name: "local"}
+			return Target{Name: "local", ConnectTimeout: cfg.ConnectTimeout}
 		}
 	}
 
@@ -221,11 +236,12 @@ func ResolveTarget(target string, cfg *Config) Target {
 		name = "local"
 	}
 	return Target{
-		Name:     name,
-		Host:     cfg.Host,
-		Cwd:      cfg.Cwd,
-		Venv:     cfg.Venv,
-		ReadOnly: cfg.ReadOnly,
+		Name:           name,
+		Host:           cfg.Host,
+		Cwd:            cfg.Cwd,
+		Venv:           cfg.Venv,
+		ReadOnly:       cfg.ReadOnly,
+		ConnectTimeout: cfg.ConnectTimeout,
 	}
 }
 
@@ -467,7 +483,7 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 	b.WriteString("> - **Zero-Escaping on Windows:** NEVER pass code or scripts inside raw CLI quotes (`\"...\"`). Prefer `agentbox task <name> [args]`, `--file` (write via native `write_file` -> pass path), or `--base64`.\n")
 	b.WriteString(fmt.Sprintf("> - **Working dir & Session Daemon:** Run `agentbox -C %q` (or `agentbox` from the folder containing this `agentbox.md`) once at session start — it auto-detects non-interactive/AI mode, starts a background session daemon bound to your caller path (keeping SSH connections open across calls for 30 min), and remembers the project directory for all subsequent `agentbox <cmd>` calls.\n", absDir))
 	b.WriteString("> - **Multi-host:** Use `agentbox -t <target> <command> [args]` (e.g. `agentbox -t remote tree --depth 1`). Without `-t`, runs on default target.\n")
-	b.WriteString("> - **Read-Only Targets:** Targets marked `(read-only)` STRICTLY forbid any modifications (`write`, `patch`, `sync push`, `pip`) and code executions (`run`, `py`, `spawn`, `test`, `task`). Use ONLY Inspect & Navigate tools (`view`, `outline`, `get-fn`, `find-fn`, `refs`, `tree`, `grep`, `diff`, `git-*`, `sync pull`, `graphify-query`).\n\n")
+	b.WriteString("> - **Read-Only Targets:** Targets marked `(read-only)` STRICTLY forbid any modifications (`write`, `patch`, `rm`, `mv`, `sync push`, `pip`) and code executions (`run`, `py`, `spawn`, `test`, `task`). Use ONLY Inspect & Navigate tools (`view`, `outline`, `get-fn`, `find-fn`, `refs`, `tree`, `grep`, `diff`, `git-*`, `sync pull`, `graphify-query`).\n\n")
 
 	b.WriteString("<!-- AGENTBOX_TARGETS_START -->\n")
 	b.WriteString("##### 🌐 Available Execution Targets:\n")
@@ -506,6 +522,8 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 	b.WriteString("* `agentbox patch-lines <file> --start N --end M --file <path> | --base64 <b64>` — replaces line slice `[N..M]` with auto-backup & syntax/AST check (Python, Go, Rust, JSON).\n")
 	b.WriteString("* `agentbox write <file> --file <path> | --base64 <b64> [--append]` / `agentbox write-files` — writes/appends single or multiple files safely.\n")
 	b.WriteString("* `agentbox cp <src> <dest>` — copies file directly between targets or local workspace (`[target:]path`).\n")
+	b.WriteString("* `agentbox mv <src> <dest>` — moves or renames file/directory safely with UTF-8 paths.\n")
+	b.WriteString("* `agentbox rm <path>... [-r]` — removes files or directories (`-r` for recursive) safely with UTF-8 paths.\n")
 	b.WriteString("* `agentbox patch <file> --old-file <old> --new-file <new>` — atomic search-and-replace.\n")
 	b.WriteString("* `agentbox rollback <file>` — restores previous version from backup.\n")
 	b.WriteString("* `agentbox sync status | push | pull [--dry-run] [--force]` — two-way project sync.\n\n")
@@ -546,7 +564,7 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 		b.WriteString("* Your responses are monitored by a local Windows Clipboard Bridge.\n")
 		b.WriteString("* To inspect files or run checks, output exact `agentbox ...` lines inside a single fenced code block (multiple commands on separate lines are executed sequentially in one pass).\n")
 		b.WriteString("* To apply complex multi-file Python edits in one step, output a single fenced `python` block starting with `# FIX:` on the first line (avoid nested ``` backtick fences inside the block).\n")
-		b.WriteString("* **Max `# FIX:` payload size: <= 7500 characters** (web chat code blocks truncate around ~9000 chars). Split larger edits into sequential `# FIX:` steps.\n")
+		b.WriteString("* **Max `# FIX:` payload size: <= 5500 characters** (web chat code blocks truncate around ~7000 chars). Split larger edits into sequential `# FIX:` steps.\n")
 		b.WriteString("* Keep explanations concise so the user or bridge can act immediately.\n")
 	}
 	return b.String()

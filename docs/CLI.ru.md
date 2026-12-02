@@ -296,6 +296,19 @@ agentbox cp dev:/app/dist/app.whl prod:/var/www/dist/
 agentbox patch src/main.py --old-file old_block.py --new-file new_block.py
 ```
 
+### `agentbox mv <src> <dst>`
+Безопасно переименовывает или перемещает файл/папку с поддержкой кириллицы и пробелов (родительские папки создаются автоматически):
+```bash
+agentbox mv "docs/старое имя.md" "docs/архив/новое имя.md"
+```
+
+### `agentbox rm <path>... [-r]`
+Безопасно удаляет файлы или директории (`-r` для рекурсивного удаления папок; заблокировано на `readonly` таргетах):
+```bash
+agentbox rm temp.log
+agentbox rm -r "временная папка/"
+```
+
 ### `agentbox rollback <file>`
 Если ИИ написал что-то не то или сломал файл — верни всё как было одной командой!
 ```bash
@@ -512,6 +525,6 @@ agentbox audit -n 20
 
 ## 💡 Шпаргалка: С чего начать новичку?
 
-1. Установи: `pip install ai-agentbox`
+1. Собери бинарник: `cd go && ./build.ps1`
 2. Создай конфиг серверов в `.agentbox.json` (или работай локально).
 3. Запусти `agentbox rules` — всё! Твой ИИ готов к бережной и быстрой работе.

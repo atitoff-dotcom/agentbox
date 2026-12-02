@@ -21,7 +21,7 @@ var defaultIgnoredDirs = map[string]bool{
 	"node_modules": true, ".venv": true, "venv": true, ".env": true,
 	".tox": true, ".pytest_cache": true, ".mypy_cache": true,
 	"dist": true, "build": true, ".next": true, ".svelte-kit": true,
-	".agentbox": true, "target": true,
+	".agentbox": true, "target": true, "graphify-out": true,
 }
 
 func findGitRoot(p string) string {
@@ -621,5 +621,113 @@ func CmdRollback(out, errOut io.Writer, path string) int {
 		return 1
 	}
 	fmt.Fprintf(out, "OK: Restored %s from backup\n", filepath.Base(path))
+	return 0
+}
+
+func copyFileAndRemove(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	info, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode())
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return os.Remove(src)
+}
+
+func CmdRm(out, errOut io.Writer, paths []string, recursive bool) int {
+	if len(paths) == 0 {
+		fmt.Fprintln(errOut, "ERROR: No paths specified for rm")
+		return 1
+	}
+	cwd, _ := os.Getwd()
+	absCwd, _ := filepath.Abs(cwd)
+
+	for _, p := range paths {
+		clean := strings.TrimSpace(p)
+		if clean == "" {
+			continue
+		}
+		absP, err := filepath.Abs(clean)
+		if err != nil {
+			fmt.Fprintf(errOut, "ERROR: Invalid path %s: %v\n", clean, err)
+			return 1
+		}
+		if absP == "/" || filepath.Dir(absP) == absP || (absCwd != "" && absP == absCwd) {
+			fmt.Fprintf(errOut, "ERROR: Refusing to remove root or current working directory: %s\n", clean)
+			return 1
+		}
+		st, err := os.Lstat(clean)
+		if err != nil {
+			fmt.Fprintf(errOut, "ERROR: Path not found: %s\n", clean)
+			return 1
+		}
+		if st.IsDir() {
+			if !recursive {
+				fmt.Fprintf(errOut, "ERROR: Is a directory (use -r to remove): %s\n", clean)
+				return 1
+			}
+			if err := os.RemoveAll(clean); err != nil {
+				fmt.Fprintf(errOut, "ERROR: Failed to remove %s: %v\n", clean, err)
+				return 1
+			}
+		} else {
+			if err := os.Remove(clean); err != nil {
+				fmt.Fprintf(errOut, "ERROR: Failed to remove %s: %v\n", clean, err)
+				return 1
+			}
+		}
+	}
+	fmt.Fprintf(out, "OK: Removed %d item(s)\n", len(paths))
+	return 0
+}
+
+func CmdMv(out, errOut io.Writer, src, dst string) int {
+	src = strings.TrimSpace(src)
+	dst = strings.TrimSpace(dst)
+	if src == "" || dst == "" {
+		fmt.Fprintln(errOut, "ERROR: Source and destination paths are required for mv")
+		return 1
+	}
+	if _, err := os.Lstat(src); err != nil {
+		fmt.Fprintf(errOut, "ERROR: Source not found: %s\n", src)
+		return 1
+	}
+	finalDst := dst
+	if st, err := os.Stat(dst); err == nil && st.IsDir() {
+		finalDst = filepath.Join(dst, filepath.Base(src))
+	} else {
+		parent := filepath.Dir(finalDst)
+		if parent != "" && parent != "." {
+			if err := os.MkdirAll(parent, 0755); err != nil {
+				fmt.Fprintf(errOut, "ERROR: Failed to create directory %s: %v\n", parent, err)
+				return 1
+			}
+		}
+	}
+	if err := os.Rename(src, finalDst); err != nil {
+		if st, sErr := os.Lstat(src); sErr == nil && !st.IsDir() {
+			if cErr := copyFileAndRemove(src, finalDst); cErr == nil {
+				fmt.Fprintf(out, "OK: Moved %s -> %s\n", src, finalDst)
+				return 0
+			}
+		}
+		fmt.Fprintf(errOut, "ERROR: Failed to move %s -> %s: %v\n", src, finalDst, err)
+		return 1
+	}
+	fmt.Fprintf(out, "OK: Moved %s -> %s\n", src, finalDst)
 	return 0
 }

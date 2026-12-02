@@ -143,6 +143,21 @@ func loadSSHAuthMethods(params sshHostParams) []ssh.AuthMethod {
 	return methods
 }
 
+var defaultSSHConnectTimeoutSec = 5
+
+func SetSSHConnectTimeout(sec int) {
+	if sec > 0 {
+		defaultSSHConnectTimeoutSec = sec
+	}
+}
+
+func getSSHConnectTimeoutSec() int {
+	if defaultSSHConnectTimeoutSec > 0 {
+		return defaultSSHConnectTimeoutSec
+	}
+	return 5
+}
+
 func dialNativeSSH(target string) (*ssh.Client, error) {
 	params := resolveSSHParams(target)
 	authMethods := loadSSHAuthMethods(params)
@@ -154,7 +169,7 @@ func dialNativeSSH(target string) (*ssh.Client, error) {
 		User:            params.User,
 		Auth:            authMethods,
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
-		Timeout:         12 * time.Second,
+		Timeout:         time.Duration(getSSHConnectTimeoutSec()) * time.Second,
 	}
 	addr := net.JoinHostPort(params.HostName, params.Port)
 	return ssh.Dial("tcp", addr, cfg)

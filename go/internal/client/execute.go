@@ -38,6 +38,25 @@ func normalizeArgsForRemote(action string, args map[string]interface{}, cwd stri
 		}
 		args["path"] = norm
 	}
+	if pList, ok := args["paths"].([]string); ok {
+		norm := make([]string, len(pList))
+		for i, item := range pList {
+			norm[i] = normalizeRemotePath(item, cwd)
+		}
+		args["paths"] = norm
+	} else if pAny, ok := args["paths"].([]interface{}); ok {
+		norm := make([]string, len(pAny))
+		for i, item := range pAny {
+			norm[i] = normalizeRemotePath(fmt.Sprintf("%v", item), cwd)
+		}
+		args["paths"] = norm
+	}
+	if src, ok := args["src"].(string); ok && src != "" {
+		args["src"] = normalizeRemotePath(src, cwd)
+	}
+	if dst, ok := args["dst"].(string); ok && dst != "" {
+		args["dst"] = normalizeRemotePath(dst, cwd)
+	}
 	if _, hasCwd := args["cwd"]; !hasCwd && cwd != "" {
 		args["cwd"] = cwd
 	}
@@ -84,7 +103,8 @@ func ExecuteAction(host, cwd, action string, args map[string]interface{}, out, e
 	launchCmd := fmt.Sprintf("%s worker --ipc 2>/dev/null || exit 127", remoteBin)
 
 	runOnce := func() int {
-		cmd := exec.Command("ssh", "-C", "-T", "-o", "BatchMode=yes", cleanHost, launchCmd)
+		ctOpt := fmt.Sprintf("ConnectTimeout=%d", getSSHConnectTimeoutSec())
+		cmd := exec.Command("ssh", "-C", "-T", "-o", "BatchMode=yes", "-o", ctOpt, cleanHost, launchCmd)
 		cmd.Stdin = bytes.NewReader(payload)
 		cmd.Stdout = out
 		cmd.Stderr = errOut

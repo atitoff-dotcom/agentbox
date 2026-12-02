@@ -1,4 +1,4 @@
-# 📦 AgentBox (`ai-agentbox`)
+# 📦 AgentBox
 
 [English](README.md) | [Русский](README.ru.md)
 
@@ -33,14 +33,12 @@ AgentBox cuts token consumption by **80% to 95%**:
 
 You do not need to memorize or run low-level commands manually. Setup takes 2 simple steps: **configure your project and targets**, then **generate agent instructions**. Your AI assistant handles the rest!
 
-### 1. Install `ai-agentbox` (Python or Standalone Go Binary)
-```bash
-pip install ai-agentbox
-```
-Or build the standalone zero-dependency **Go binary** (with embedded Linux SSH worker & native SSH multiplexer):
+### 1. Build Standalone Go Binary
+Build the single zero-dependency **Go binary** (with embedded Linux SSH worker & native SSH multiplexer):
 ```powershell
 cd go && ./build.ps1
 ```
+Add `go/` (or `go/agentbox.exe`) to your system `PATH`.
 
 ### 2. Configure `.agentbox.json`
 Create `.agentbox.json` in your project root to define execution targets (local or remote SSH) and verified project task recipes.
@@ -132,7 +130,7 @@ While AI assistants use these tools autonomously via `AGENTS.md`, you can also u
 |---|---|---|
 | **Targets & Tasks** | `agentbox target`, `agentbox task` | Manage execution environments and run verified project recipes. |
 | **Inspect & Navigate** | `agentbox outline`, `agentbox get-fn`, `agentbox find-fn`, `agentbox view`, `agentbox tree`, `agentbox grep` | AST extraction of classes/functions and token-capped code slices. |
-| **Safe File Edits** | `agentbox patch-lines`, `agentbox write`, `agentbox cp`, `agentbox patch`, `agentbox rollback` | Escape-proof atomic edits with auto-backup and AST validation. |
+| **Safe File Edits** | `agentbox patch-lines`, `agentbox write`, `agentbox cp`, `agentbox mv`, `agentbox rm`, `agentbox patch`, `agentbox rollback` | Escape-proof atomic edits, moves/removals with UTF-8 paths, auto-backup, and AST validation. |
 | **Silent Runners** | `agentbox test`, `agentbox run`, `agentbox spawn`, `agentbox logs`, `agentbox kill` | Suppress stdout noise; extract high-signal failure tracebacks. |
 | **Git & History** | `agentbox git-status`, `agentbox diff`, `agentbox git-log`, `agentbox git-view`, `agentbox git-fn-history` | Token-capped diffs (ignoring lockfiles/whitespace) and commit logs. |
 | **Sync & Knowledge** | `agentbox sync`, `agentbox graphify-*`, `agentbox daemon` | Two-way file sync, architecture knowledge graph, and sub-ms daemon bridge. |
@@ -143,8 +141,8 @@ While AI assistants use these tools autonomously via `AGENTS.md`, you can also u
 
 ## 💡 Key Architecture Highlights
 
-* **Zero External Dependencies**: Standard Python library only (`argparse`, `ast`, `subprocess`, `json`, `socket`).
-* **Self-Bootstrapping Worker**: Deploys `~/.agentbox_worker.py` over SSH on demand — never requires manual server setup.
+* **Single Zero-Dependency Binary**: Compiled Go binary (`agentbox.exe`) with native SSH (`golang.org/x/crypto/ssh`), chunked streaming, and embedded Linux worker.
+* **Self-Bootstrapping Worker**: Deploys `~/.agentbox/worker-go-<hash>` over SSH on demand in milliseconds — never requires manual server setup.
 * **Persistent Daemon Bridge**: In-memory worker connection reduces remote execution latency to **2–5 ms**.
 * **Zero-Escaping Protocol**: Code edits and command payloads pass via Base64, `--file`, or stdin streams, eliminating PowerShell and SSH quotation bugs forever.
 

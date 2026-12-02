@@ -79,7 +79,8 @@ func DeployRemoteWorker(host string) error {
 	tmpBin := remoteBin + ".tmp"
 	remoteCmd := fmt.Sprintf("mkdir -p ~/.agentbox && rm -f ~/.agentbox/worker-go-* && gzip -d > %s && chmod +x %s && mv -f %s %s", tmpBin, tmpBin, tmpBin, remoteBin)
 
-	cmd := exec.Command("ssh", "-C", "-T", "-o", "BatchMode=yes", host, remoteCmd)
+	ctOpt := fmt.Sprintf("ConnectTimeout=%d", getSSHConnectTimeoutSec())
+	cmd := exec.Command("ssh", "-C", "-T", "-o", "BatchMode=yes", "-o", ctOpt, host, remoteCmd)
 	cmd.Stdin = bytes.NewReader(protocol.EmbeddedWorkerLinuxAmd64Gz)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -94,9 +95,11 @@ func startRemoteDaemonProcess(host string) (*exec.Cmd, io.WriteCloser, *bufio.Re
 	launchCmd := fmt.Sprintf("%s worker --daemon 2>/dev/null || exit 127", remoteBin)
 
 	tryStart := func() (*exec.Cmd, io.WriteCloser, *bufio.Reader, int, error) {
+		ctOpt := fmt.Sprintf("ConnectTimeout=%d", getSSHConnectTimeoutSec())
 		cmd := exec.Command(
 			"ssh", "-C", "-T",
 			"-o", "BatchMode=yes",
+			"-o", ctOpt,
 			"-o", "ServerAliveInterval=15",
 			"-o", "ServerAliveCountMax=3",
 			host,
@@ -167,7 +170,7 @@ func ExecuteViaBridge(host, action string, args map[string]interface{}, out, err
 	if info == nil {
 		_ = os.Remove(infoPath)
 		spawnDetachedBridge(host)
-		deadline := time.Now().Add(12 * time.Second)
+		deadline := time.Now().Add(time.Duration(getSSHConnectTimeoutSec()+2) * time.Second)
 		for time.Now().Before(deadline) {
 			time.Sleep(80 * time.Millisecond)
 			if raw, err := os.ReadFile(infoPath); err == nil {

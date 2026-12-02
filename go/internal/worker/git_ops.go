@@ -10,7 +10,8 @@ import (
 )
 
 func runGitCmd(dir string, args ...string) (string, string, int) {
-	cmd := exec.Command("git", args...)
+	fullArgs := append([]string{"-c", "core.quotepath=false"}, args...)
+	cmd := exec.Command("git", fullArgs...)
 	if dir != "" {
 		cmd.Dir = dir
 	}
@@ -104,9 +105,27 @@ func CmdGitLog(out, errOut io.Writer, path string, limit int) int {
 		limit = 10
 	}
 	workDir := resolveWorkDir(path)
-	stdout, stderr, code := runGitCmd(workDir, "log", fmt.Sprintf("-n%d", limit), "--oneline", "--decorate")
+	gitArgs := []string{"log", fmt.Sprintf("-n%d", limit), "--oneline", "--decorate"}
+	if path != "" {
+		if absP, err := filepath.Abs(path); err == nil {
+			if root := findGitRoot(absP); root != "" {
+				workDir = root
+				if rel, err := filepath.Rel(root, absP); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+					gitArgs = append(gitArgs, "--", filepath.ToSlash(rel))
+				}
+			}
+		}
+	}
+	stdout, stderr, code := runGitCmd(workDir, gitArgs...)
 	if code != 0 {
-		fmt.Fprintf(errOut, "ERROR: git log failed: %s\n", strings.TrimSpace(stderr))
+		errMsg := strings.TrimSpace(stderr)
+		if errMsg == "" {
+			errMsg = strings.TrimSpace(stdout)
+		}
+		if errMsg == "" {
+			errMsg = "<no output>"
+		}
+		fmt.Fprintf(errOut, "ERROR: git log failed (exit %d): %s\n", code, errMsg)
 		return code
 	}
 	fmt.Fprintf(out, "=== GIT LOG (last %d) ===\n%s\n", limit, strings.TrimSpace(stdout))
