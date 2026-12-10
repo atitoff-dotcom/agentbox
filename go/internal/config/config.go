@@ -518,8 +518,9 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 
 	if withBridge {
 		b.WriteString("\n### Clipboard Bridge Mode\n")
-		b.WriteString("* Output `agentbox ...` lines inside a single fenced code block (executed sequentially in one pass).\n")
-		b.WriteString("* For multi-file edits, output a single fenced `python` block starting with `# FIX:` on line 1 (max <= 5500 chars; avoid nested ``` fences inside).\n")
+		b.WriteString("* Output `agentbox ...` lines inside a single fenced code block (executed sequentially; supports `<< 'EOF'` heredoc).\n")
+		b.WriteString("* **Preferred Edits (`# PATCH:`):** Output a fenced block starting with `# PATCH:` (optional `-t <target>`) using `<<< FILE: <path>`, `<<< SEARCH`, `===`, `>>>` blocks (zero escaping, syntax-checked, atomic rollback).\n")
+		b.WriteString("* **Scripted Edits (`# FIX:`):** For complex generation/regex refactors, output a fenced `python` block starting with `# FIX:` (built-in `patch_text(path, old, new)` & `patch_lines(path, start, end, text)` available).\n")
 	}
 	return b.String()
 }
