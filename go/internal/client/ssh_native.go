@@ -175,9 +175,30 @@ func dialNativeSSH(target string) (*ssh.Client, error) {
 	return ssh.Dial("tcp", addr, cfg)
 }
 
+func detectRemoteArchOverSession(client *ssh.Client) (string, error) {
+	sess, err := client.NewSession()
+	if err != nil {
+		return "", err
+	}
+	defer sess.Close()
+
+	var stdout, stderr bytes.Buffer
+	sess.Stdout = &stdout
+	sess.Stderr = &stderr
+	if err := sess.Run("uname -s -m"); err != nil {
+		return "", fmt.Errorf("native ssh arch probe failed: %v (%s)", err, strings.TrimSpace(stderr.String()))
+	}
+	return protocol.ParseRemotePlatform(stdout.String())
+}
+
 func deployWorkerOverSession(client *ssh.Client) error {
-	if len(protocol.EmbeddedWorkerLinuxAmd64Gz) == 0 {
-		return fmt.Errorf("embedded worker binary not bundled in this build")
+	arch, err := detectRemoteArchOverSession(client)
+	if err != nil {
+		return err
+	}
+	workerGz, err := protocol.EmbeddedWorkerGz(arch)
+	if err != nil {
+		return err
 	}
 	sess, err := client.NewSession()
 	if err != nil {
@@ -185,15 +206,12 @@ func deployWorkerOverSession(client *ssh.Client) error {
 	}
 	defer sess.Close()
 
-	remoteBin := protocol.RemoteWorkerBinPath()
-	tmpBin := remoteBin + ".tmp"
-	remoteCmd := fmt.Sprintf("mkdir -p ~/.agentbox && rm -f ~/.agentbox/worker-go-* && gzip -d > %s && chmod +x %s && mv -f %s %s", tmpBin, tmpBin, tmpBin, remoteBin)
-
-	sess.Stdin = bytes.NewReader(protocol.EmbeddedWorkerLinuxAmd64Gz)
+	remoteCmd := protocol.RemoteWorkerDeployCmd(arch)
+	sess.Stdin = bytes.NewReader(workerGz)
 	var stderr bytes.Buffer
 	sess.Stderr = &stderr
 	if err := sess.Run(remoteCmd); err != nil {
-		return fmt.Errorf("native ssh deploy failed: %v (%s)", err, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("native ssh deploy failed (%s): %v (%s)", arch, err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
 }
@@ -204,8 +222,7 @@ func startNativeSSHDaemon(host string) (*ssh.Client, *ssh.Session, io.WriteClose
 		return nil, nil, nil, nil, err
 	}
 
-	remoteBin := protocol.RemoteWorkerBinPath()
-	launchCmd := fmt.Sprintf("%s worker --daemon 2>/dev/null || exit 127", remoteBin)
+	launchCmd := protocol.RemoteWorkerLaunchCmd("worker --daemon")
 
 	openDaemon := func() (*ssh.Session, io.WriteCloser, *bufio.Reader, int, error) {
 		sess, err := client.NewSession()

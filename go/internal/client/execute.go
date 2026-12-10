@@ -98,9 +98,8 @@ func ExecuteAction(host, cwd, action string, args map[string]interface{}, out, e
 	}
 
 	// 2. Fallback: one-shot SSH IPC
-	remoteBin := protocol.RemoteWorkerBinPath()
 	payload, _ := json.Marshal(protocol.Request{Action: action, Args: args})
-	launchCmd := fmt.Sprintf("%s worker --ipc 2>/dev/null || exit 127", remoteBin)
+	launchCmd := protocol.RemoteWorkerLaunchCmd("worker --ipc")
 
 	runOnce := func() int {
 		ctOpt := fmt.Sprintf("ConnectTimeout=%d", getSSHConnectTimeoutSec())

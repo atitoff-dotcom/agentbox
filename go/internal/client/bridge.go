@@ -71,28 +71,42 @@ func isBridgeAlive(info *bridgeInfo) bool {
 	return err == nil && strings.Contains(line, "pong")
 }
 
-func DeployRemoteWorker(host string) error {
-	if len(protocol.EmbeddedWorkerLinuxAmd64Gz) == 0 {
-		return fmt.Errorf("embedded worker binary not bundled in this build")
+func detectRemoteArch(host string) (string, error) {
+	ctOpt := fmt.Sprintf("ConnectTimeout=%d", getSSHConnectTimeoutSec())
+	cmd := exec.Command("ssh", "-T", "-o", "BatchMode=yes", "-o", ctOpt, host, "uname -s -m")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("ssh arch probe failed: %v (%s)", err, strings.TrimSpace(stderr.String()))
 	}
-	remoteBin := protocol.RemoteWorkerBinPath()
-	tmpBin := remoteBin + ".tmp"
-	remoteCmd := fmt.Sprintf("mkdir -p ~/.agentbox && rm -f ~/.agentbox/worker-go-* && gzip -d > %s && chmod +x %s && mv -f %s %s", tmpBin, tmpBin, tmpBin, remoteBin)
+	return protocol.ParseRemotePlatform(stdout.String())
+}
+
+func DeployRemoteWorker(host string) error {
+	arch, err := detectRemoteArch(host)
+	if err != nil {
+		return err
+	}
+	workerGz, err := protocol.EmbeddedWorkerGz(arch)
+	if err != nil {
+		return err
+	}
+	remoteCmd := protocol.RemoteWorkerDeployCmd(arch)
 
 	ctOpt := fmt.Sprintf("ConnectTimeout=%d", getSSHConnectTimeoutSec())
 	cmd := exec.Command("ssh", "-C", "-T", "-o", "BatchMode=yes", "-o", ctOpt, host, remoteCmd)
-	cmd.Stdin = bytes.NewReader(protocol.EmbeddedWorkerLinuxAmd64Gz)
+	cmd.Stdin = bytes.NewReader(workerGz)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("ssh deploy failed: %v (%s)", err, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("ssh deploy failed (%s): %v (%s)", arch, err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
 }
 
 func startRemoteDaemonProcess(host string) (*exec.Cmd, io.WriteCloser, *bufio.Reader, error) {
-	remoteBin := protocol.RemoteWorkerBinPath()
-	launchCmd := fmt.Sprintf("%s worker --daemon 2>/dev/null || exit 127", remoteBin)
+	launchCmd := protocol.RemoteWorkerLaunchCmd("worker --daemon")
 
 	tryStart := func() (*exec.Cmd, io.WriteCloser, *bufio.Reader, int, error) {
 		ctOpt := fmt.Sprintf("ConnectTimeout=%d", getSSHConnectTimeoutSec())

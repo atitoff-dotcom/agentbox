@@ -143,7 +143,7 @@ While AI assistants use these tools autonomously via `AGENTS.md`, you can also u
 * **Single Zero-Dependency Binary**: Compiled Go binary (`agentbox.exe`) with native SSH (`golang.org/x/crypto/ssh`), chunked streaming, and embedded Linux worker.
 * **Self-Bootstrapping Worker**: Deploys `~/.agentbox/worker-go-<hash>` over SSH on demand in milliseconds — never requires manual server setup.
 * **Persistent Daemon Bridge**: In-memory worker connection reduces remote execution latency to **2–5 ms**.
-* **Zero-Escaping Protocol**: Code edits and command payloads pass via Base64, `--file`, or stdin streams, eliminating PowerShell and SSH quotation bugs forever.
+* **Zero-Escaping Protocol**: Code edits and command payloads pass via `--file` or `stdin` streams, eliminating PowerShell and SSH quotation bugs forever.
 
 ---
 

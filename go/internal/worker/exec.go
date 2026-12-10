@@ -141,6 +141,9 @@ var (
 	goErrLocRx   = regexp.MustCompile(`^[^\s:]+\.go:\d+(?::\d+)?:`)
 	rustErrRx    = regexp.MustCompile(`^(?:error(?:\[E\d+\])?:|thread '[^']+' panicked at)`)
 	rustArrowRx  = regexp.MustCompile(`^\s*-->\s+[^\s:]+\.rs:\d+:\d+`)
+	jsErrLocRx   = regexp.MustCompile(`^(?:file:///)?[^\s:()]+\.(?:js|jsx|ts|tsx|mjs|cjs|vue|svelte)(?::\d+(?::\d+)?|\(\d+,\d+\)):`)
+	viteErrRx    = regexp.MustCompile(`^(?:\[vite\]|✗ Build failed|RollupError:|RolldownError:|BuildError:|✘ \[ERROR\]|ERROR in )`)
+	nodeErrRx    = regexp.MustCompile(`^(?:SyntaxError|ReferenceError|TypeError|RangeError|Error):\s+`)
 )
 
 func extractHighSignalFailure(lines []string, maxLines int) []string {
@@ -187,6 +190,11 @@ func extractHighSignalFailure(lines []string, maxLines int) []string {
 			strings.HasPrefix(trimmed, "Traceback (most recent call last):") ||
 			strings.HasPrefix(trimmed, "E   ") {
 			addRange(i, i+3)
+			continue
+		}
+		// JS / TS / Vite / Rolldown / esbuild failures
+		if viteErrRx.MatchString(trimmed) || jsErrLocRx.MatchString(trimmed) || nodeErrRx.MatchString(trimmed) {
+			addRange(i-1, i+6)
 		}
 	}
 
@@ -291,8 +299,8 @@ func CmdRun(out, errOut io.Writer, rawCmd, cwd string, tail, head, timeoutSec in
 
 	fmt.Fprintf(out, "FAILED [exit %d, %s]%s Log: %s\n", retCode, durStr, vTag, logFile)
 	tCount := tail
-	if tCount <= 0 {
-		tCount = 15
+	if tCount <= 0 || (tCount == 15 && !silent) {
+		tCount = 40
 	}
 	if hs := extractHighSignalFailure(lines, tCount); len(hs) > 0 {
 		fmt.Fprintf(out, "--- High-Signal Failure Diagnostics (%d lines) ---\n", len(hs))

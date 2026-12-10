@@ -191,9 +191,9 @@ agentbox grep "DatabaseError" src/ -l
 
 ## 5. Safe File Operations & Atomic Patching
 
-All file edits support safe payloads (`--file <path>` or `--base64 <b64>`) to guarantee **zero shell escaping issues** on Windows PowerShell and SSH sessions.
+All file edits support safe payloads (`--file <path>` or `--stdin`) to guarantee **zero shell escaping issues** on Windows PowerShell and SSH sessions.
 
-### `agentbox patch-lines <file> --start N --end M [--file <path> | --base64 <b64> | --stdin]`
+### `agentbox patch-lines <file> --start N --end M [--file <path> | --stdin]`
 Replaces line range `[N..M]` with automatic AST syntax validation and automatic backup saved in `.agentbox/backups/`:
 ```bash
 # Via temporary file:
@@ -203,11 +203,10 @@ agentbox patch-lines src/main.py --start 10 --end 15 --file /path/to/payload.py
 agentbox patch-lines src/main.py --start 10 --end 15 --base64 <b64_string>
 ```
 
-### `agentbox write <file> [--file <path> | --base64 <b64> | --stdin] [--append]`
+### `agentbox write <file> [--file <path> | --stdin] [--append]`
 Creates or overwrites a file safely:
 ```bash
 agentbox write src/settings.py --file settings_temp.py
-agentbox write logs/audit.log --base64 <b64_string> --append
 ```
 
 ### Batch Uploads with `agentbox write <src>:<dest> ...`
@@ -257,7 +256,7 @@ agentbox rollback src/main.py
 
 Suppress intermediate noise from commands, redirect stdout/stderr to local log files, and return only high-signal results.
 
-### `agentbox run "<command>" [--tail N] [--timeout T] [--file <path>] [--base64 <b64>]`
+### `agentbox run "<command>" [--tail N] [--timeout T] [--file <path>]`
 Silently executes a command and prints execution time, exit code, and failure tail on error:
 ```bash
 agentbox run "cargo build --release"
@@ -274,7 +273,7 @@ error[E0308]: mismatched types
   --> src/main.rs:42:15
 ```
 
-### `agentbox test "<test_command>" [--venv <path>] [--file <path>] [--base64 <b64>]`
+### `agentbox test "<test_command>" [--venv <path>] [--file <path>]`
 Silences passing tests and extracts only actionable failure tracebacks. Supports Python (`pytest`, `unittest`), Rust (`cargo test`), and Frontend (`pnpm check`, `tsc`, `svelte-check`, `vitest`):
 ```bash
 agentbox test "pytest tests/"

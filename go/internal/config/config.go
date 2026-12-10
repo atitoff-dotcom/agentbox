@@ -470,14 +470,14 @@ func RemoveTask(start, name string) bool {
 }
 
 func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) string {
-	absDir := targetDir
-	if abs, err := filepath.Abs(targetDir); err == nil {
-		absDir = abs
-	}
 	var b strings.Builder
 	b.WriteString("# AgentBox CLI Protocol\n\n")
-	b.WriteString(fmt.Sprintf("* **Session & Scope:** Start with `agentbox -C %q`. Use `agentbox` exclusively for all file, search, git, and shell operations (`-t <target>` for remote hosts).\n", absDir))
-	b.WriteString("* **Safe Payloads:** Pass code and multi-line content via `--file <path>` or `--base64 <b64>` (or `agentbox task <name> [args]`).\n")
+	if withBridge {
+		b.WriteString("* **Session & Scope:** Use `agentbox` exclusively for all file, search, git, and shell operations (`-t <target>` for remote hosts).\n")
+	} else {
+		b.WriteString("* **Session & Scope:** Initialize with `agentbox -C <dir>` if outside project root. Use `agentbox` exclusively for all file, search, git, and shell operations (`-t <target>` for remote hosts).\n")
+	}
+	b.WriteString("* **Safe Payloads:** Pass code and multi-line content via `--file <path>` or `-` (`--stdin`) (or `agentbox task <name> [args]`).\n")
 	b.WriteString("* **Read-Only (`(read-only)`):** Inspection commands only (`view`, `outline`, `get-fn`, `find-fn`, `refs`, `tree`, `grep`, `diff`, `git-*`, `sync pull`, `graphify-query`).\n\n")
 
 	b.WriteString("<!-- AGENTBOX_TARGETS_START -->\n")
@@ -512,9 +512,9 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 	b.WriteString("<!-- AGENTBOX_TASKS_END -->\n\n")
 
 	b.WriteString("### Commands\n")
-	b.WriteString("* **Inspect:** `view <file> --start N --end M` (or `--tail N`) | `outline <file>` | `get-fn <file> <name>` | `find-fn <name>` | `refs <sym>` | `tree [path] [--depth N]` | `grep \"<q>\" [path] [-F] [-l]` | `graphify-query \"<q>\" [path]`\n")
-	b.WriteString("* **Edit:** `patch-lines <file> --start N --end M --file|--base64` | `patch <file> --old-file <f1> --new-file <f2>` | `write <file> --file|--base64 [--append]` | `cp <src> <dst>` | `mv <src> <dst>` | `rm <path>... [-r]` | `rollback <file>` | `sync status|push|pull`\n")
-	b.WriteString("* **Exec/Git:** `task <name> [args]` | `test \"<cmd>\"|--file` | `run \"<cmd>\"|--file` | `spawn \"<cmd>\"` | `logs <id> -f` | `kill <id>` | `git-status` | `diff [file]` | `git-log -n N` | `git-view <file> [rev]` | `git-fn-history <file> <fn>` | `batch --file <steps.json>`\n")
+	b.WriteString("* **Inspect:** `view <file> --start N --end M` (or `--tail N`) | `outline <file>` | `get-fn <file> <name>` | `find-fn <name>` | `refs <sym>` | `tree [path] [--depth N]` | `grep \"<q>\"|-e <p>|- [path] [-F] [-l]` | `graphify-query \"<q>\" [path]`\n")
+	b.WriteString("* **Edit:** `patch-lines <file> --start N --end M --file|-` | `patch <file> --old-file <f1> --new-file <f2>` | `write <file> --file|- [--append]` | `cp <src> <dst>` | `mv <src> <dst>` | `rm <path>... [-r]` | `rollback <file>` | `sync status|push|pull`\n")
+	b.WriteString("* **Exec/Git:** `task <name> [args]` | `test \"<cmd>\"|--file|-` | `run \"<cmd>\"|--file|-` | `py \"<code>\"|--file|-` | `spawn \"<cmd>\"` | `logs <id> -f` | `kill <id>` | `git-status` | `diff [file]` | `git-log -n N` | `git-view <file> [rev]` | `git-fn-history <file> <fn>` | `batch --file <steps.json>`\n")
 
 	if withBridge {
 		b.WriteString("\n### Clipboard Bridge Mode\n")

@@ -128,11 +128,25 @@ func DispatchAction(out, errOut io.Writer, action string, args map[string]interf
 
 	case "grep":
 		query := argStr(args, "query", "")
+		var extra []string
+		if strList, ok := args["queries"].([]string); ok {
+			for _, s := range strList {
+				if s != "" {
+					extra = append(extra, s)
+				}
+			}
+		} else if rawList, ok := args["queries"].([]interface{}); ok {
+			for _, item := range rawList {
+				if s, ok := item.(string); ok && s != "" {
+					extra = append(extra, s)
+				}
+			}
+		}
 		path := argStr(args, "path", ".")
 		maxRes := argInt(args, "max_results", 20)
 		fixed := argBool(args, "fixed", false)
 		filesOnly := argBool(args, "files_only", false)
-		return CmdGrep(out, errOut, query, path, maxRes, fixed, filesOnly)
+		return CmdGrep(out, errOut, query, path, maxRes, fixed, filesOnly, extra...)
 
 	case "find-fn":
 		name := argStr(args, "name", "")

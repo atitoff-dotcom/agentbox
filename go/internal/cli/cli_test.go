@@ -114,3 +114,12 @@ func TestImprovementsBatch(t *testing.T) {
 		t.Fatalf("expected READ-ONLY block on mv, got code=%d err=%q", code, errOut)
 	}
 }
+
+func TestGrepMultiFlagCLI(t *testing.T) {
+	tmp := t.TempDir()
+	_ = os.WriteFile(filepath.Join(tmp, "sample.txt"), []byte("first_token\nsecond|quoted\"token\n"), 0644)
+	out, errOut, code := runCmd(t, "-t", "local", "grep", "-F", "-e", "first_token", "-e", `second|quoted"token`, tmp)
+	if code != 0 || !strings.Contains(out, "sample.txt:1") || !strings.Contains(out, "sample.txt:2") {
+		t.Fatalf("grep -e failed (code %d): out=%q err=%q", code, out, errOut)
+	}
+}

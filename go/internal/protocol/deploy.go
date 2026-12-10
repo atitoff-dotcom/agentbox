@@ -3,3 +3,4 @@
 package protocol
 
 var EmbeddedWorkerLinuxAmd64Gz []byte
+var EmbeddedWorkerLinuxArm64Gz []byte

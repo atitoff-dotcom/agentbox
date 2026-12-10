@@ -593,6 +593,26 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 				argsMap["fixed"] = true
 			case "-l", "--files-only":
 				argsMap["files_only"] = true
+			case "-e", "--regexp":
+				if i+1 < len(cmdArgs) {
+					qs, _ := argsMap["queries"].([]string)
+					argsMap["queries"] = append(qs, cmdArgs[i+1])
+					i++
+				}
+			case "--stdin", "-":
+				raw, err := io.ReadAll(os.Stdin)
+				if err != nil {
+					fmt.Fprintf(errOut, "ERROR: %v\n", err)
+					return 1
+				}
+				q := strings.TrimRight(string(raw), "\r\n")
+				if posIdx == 0 && argsMap["queries"] == nil {
+					argsMap["query"] = q
+					posIdx++
+				} else {
+					qs, _ := argsMap["queries"].([]string)
+					argsMap["queries"] = append(qs, q)
+				}
 			case "--max", "-n":
 				if i+1 < len(cmdArgs) {
 					v, _ := strconv.Atoi(cmdArgs[i+1])
@@ -600,9 +620,9 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 					i++
 				}
 			default:
-				if posIdx == 0 {
+				if posIdx == 0 && argsMap["queries"] == nil {
 					argsMap["query"] = cmdArgs[i]
-				} else if posIdx == 1 {
+				} else {
 					argsMap["path"] = cmdArgs[i]
 				}
 				posIdx++
@@ -618,11 +638,13 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 				argsMap["append"] = true
 			case "--no-check-syntax":
 				argsMap["check_syntax"] = false
-			case "--base64":
-				if i+1 < len(cmdArgs) {
-					argsMap["content_b64"] = cmdArgs[i+1]
-					i++
+			case "--stdin", "-":
+				raw, err := io.ReadAll(os.Stdin)
+				if err != nil {
+					fmt.Fprintf(errOut, "ERROR: %v\n", err)
+					return 1
 				}
+				argsMap["content_b64"] = base64.StdEncoding.EncodeToString(raw)
 			case "--file":
 				if i+1 < len(cmdArgs) {
 					b64, err := readFileToB64(cmdArgs[i+1])
@@ -667,16 +689,6 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 					argsMap["new_b64"] = b64
 					i++
 				}
-			case "--old-base64":
-				if i+1 < len(cmdArgs) {
-					argsMap["old_b64"] = cmdArgs[i+1]
-					i++
-				}
-			case "--new-base64":
-				if i+1 < len(cmdArgs) {
-					argsMap["new_b64"] = cmdArgs[i+1]
-					i++
-				}
 			default:
 				argsMap["path"] = cmdArgs[i]
 			}
@@ -699,11 +711,13 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 					argsMap["end"] = v
 					i++
 				}
-			case "--base64":
-				if i+1 < len(cmdArgs) {
-					argsMap["content_b64"] = cmdArgs[i+1]
-					i++
+			case "--stdin", "-":
+				raw, err := io.ReadAll(os.Stdin)
+				if err != nil {
+					fmt.Fprintf(errOut, "ERROR: %v\n", err)
+					return 1
 				}
+				argsMap["content_b64"] = base64.StdEncoding.EncodeToString(raw)
 			case "--file":
 				if i+1 < len(cmdArgs) {
 					b64, err := readFileToB64(cmdArgs[i+1])
@@ -776,11 +790,13 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 				}
 			case "--silent":
 				argsMap["silent"] = true
-			case "--base64":
-				if i+1 < len(cmdArgs) {
-					argsMap["cmd_b64"] = cmdArgs[i+1]
-					i++
+			case "--stdin", "-":
+				raw, err := io.ReadAll(os.Stdin)
+				if err != nil {
+					fmt.Fprintf(errOut, "ERROR: %v\n", err)
+					return 1
 				}
+				argsMap["cmd"] = string(raw)
 			case "--file":
 				if i+1 < len(cmdArgs) {
 					raw, _ := os.ReadFile(cmdArgs[i+1])
@@ -797,11 +813,13 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 		argsMap := map[string]interface{}{"venv": target.Venv, "timeout": cfg.Timeout}
 		for i := 0; i < len(cmdArgs); i++ {
 			switch cmdArgs[i] {
-			case "--base64":
-				if i+1 < len(cmdArgs) {
-					argsMap["code_b64"] = cmdArgs[i+1]
-					i++
+			case "--stdin", "-":
+				raw, err := io.ReadAll(os.Stdin)
+				if err != nil {
+					fmt.Fprintf(errOut, "ERROR: %v\n", err)
+					return 1
 				}
+				argsMap["code_b64"] = base64.StdEncoding.EncodeToString(raw)
 			case "--file":
 				if i+1 < len(cmdArgs) {
 					b64, err := readFileToB64(cmdArgs[i+1])
