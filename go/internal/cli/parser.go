@@ -811,9 +811,14 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 
 	case "py":
 		argsMap := map[string]interface{}{"venv": target.Venv, "timeout": cfg.Timeout}
+		stdinRead := false
 		for i := 0; i < len(cmdArgs); i++ {
 			switch cmdArgs[i] {
 			case "--stdin", "-":
+				if stdinRead {
+					continue
+				}
+				stdinRead = true
 				raw, err := io.ReadAll(os.Stdin)
 				if err != nil {
 					fmt.Fprintf(errOut, "ERROR: %v\n", err)
@@ -931,7 +936,7 @@ func RunCLI(rawArgs []string, out, errOut io.Writer) int {
 		return client.ExecuteAction(target.Host, target.Cwd, "batch", argsMap, out, errOut)
 
 	default:
-		fmt.Fprintf(errOut, "ERROR: Unknown command '%s'\n", cmdName)
+		fmt.Fprintf(errOut, "ERROR: Unknown command '%s'. Valid commands: view, outline, get-fn, find-fn, refs, tree, grep, patch-lines, patch, write, cp, mv, rm, rollback, sync, task, test, run, py, pip, spawn, status, logs, kill, git-status, diff, git-log, git-view, git-fn-history, batch, target, rules, audit.\n", cmdName)
 		return 1
 	}
 	}()

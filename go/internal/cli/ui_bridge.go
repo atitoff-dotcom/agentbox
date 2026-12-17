@@ -180,7 +180,19 @@ func parseBridgeCommands(lines []string) []bridgeCommand {
 					body = append(body, lines[j])
 				}
 				i = j
-				cmds = append(cmds, bridgeCommand{line: cmdPart + " --stdin", stdin: strings.Join(body, "\n")})
+				finalLine := cmdPart
+				toks := splitCommandLine(cmdPart)
+				hasStdinFlag := false
+				for _, tok := range toks {
+					if tok == "-" || tok == "--stdin" {
+						hasStdinFlag = true
+						break
+					}
+				}
+				if !hasStdinFlag {
+					finalLine = cmdPart + " --stdin"
+				}
+				cmds = append(cmds, bridgeCommand{line: finalLine, stdin: strings.Join(body, "\n")})
 				continue
 			}
 		}
@@ -319,7 +331,14 @@ func runFixPython(code string, venv string, out, errOut io.Writer) int {
 	if venv != "" {
 		candidates = append(candidates, filepath.Join(venv, "Scripts", "python.exe"), filepath.Join(venv, "bin", "python"))
 	}
-	candidates = append(candidates, filepath.Join(".venv", "Scripts", "python.exe"), filepath.Join("venv", "Scripts", "python.exe"))
+	candidates = append(candidates,
+		filepath.Join(".venv", "Scripts", "python.exe"),
+		filepath.Join("venv", "Scripts", "python.exe"),
+		filepath.Join(".agentbox", "venv", "Scripts", "python.exe"),
+		filepath.Join(".venv", "bin", "python"),
+		filepath.Join("venv", "bin", "python"),
+		filepath.Join(".agentbox", "venv", "bin", "python"),
+	)
 	for _, c := range candidates {
 		if _, err := os.Stat(c); err == nil {
 			pyBin = c

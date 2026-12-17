@@ -17,7 +17,24 @@ import (
 func getLogDir() string {
 	dir := filepath.Join(os.TempDir(), "agent_logs")
 	_ = os.MkdirAll(dir, 0755)
+	pruneOldLogs(dir, 48*time.Hour)
 	return dir
+}
+
+func pruneOldLogs(dir string, maxAge time.Duration) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-maxAge)
+	for _, ent := range entries {
+		if ent.IsDir() {
+			continue
+		}
+		if info, err := ent.Info(); err == nil && info.ModTime().Before(cutoff) {
+			_ = os.Remove(filepath.Join(dir, ent.Name()))
+		}
+	}
 }
 
 func isVenvDir(p string) bool {
@@ -90,27 +107,31 @@ func venvLabel(workDir, venvDir string) string {
 func prepareEnvForCmd(workDir, explicitVenv string) ([]string, string) {
 	venvDir := findVirtualenv(workDir, explicitVenv)
 	env := os.Environ()
-	if venvDir == "" {
-		return env, ""
-	}
-	binDir := getVenvBinDir(venvDir)
 	var updated []string
+	binDir := ""
+	if venvDir != "" {
+		binDir = getVenvBinDir(venvDir)
+	}
 	pathSet := false
 	for _, kv := range env {
-		if strings.HasPrefix(strings.ToUpper(kv), "PATH=") {
+		upper := strings.ToUpper(kv)
+		if binDir != "" && strings.HasPrefix(upper, "PATH=") {
 			parts := strings.SplitN(kv, "=", 2)
 			updated = append(updated, parts[0]+"="+binDir+string(os.PathListSeparator)+parts[len(parts)-1])
 			pathSet = true
-		} else if strings.HasPrefix(kv, "VIRTUAL_ENV=") {
+		} else if strings.HasPrefix(upper, "VIRTUAL_ENV=") || strings.HasPrefix(upper, "PYTHONUTF8=") || strings.HasPrefix(upper, "PYTHONIOENCODING=") {
 			continue
 		} else {
 			updated = append(updated, kv)
 		}
 	}
-	if !pathSet {
-		updated = append(updated, "PATH="+binDir)
+	if binDir != "" {
+		if !pathSet {
+			updated = append(updated, "PATH="+binDir)
+		}
+		updated = append(updated, "VIRTUAL_ENV="+venvDir)
 	}
-	updated = append(updated, "VIRTUAL_ENV="+venvDir)
+	updated = append(updated, "PYTHONUTF8=1", "PYTHONIOENCODING=utf-8")
 	return updated, venvDir
 }
 
@@ -331,8 +352,15 @@ func CmdPy(out, errOut io.Writer, code, cwd string, scriptArgs []string, tail, m
 	if venvDir != "" {
 		pyExe = getVenvPython(venvDir)
 	} else {
-		for _, cand := range []string{"python3", "python"} {
+		cands := []string{"python3", "python"}
+		if runtime.GOOS == "windows" {
+			cands = []string{"python", "python3"}
+		}
+		for _, cand := range cands {
 			if p, err := exec.LookPath(cand); err == nil {
+				if runtime.GOOS == "windows" && strings.Contains(strings.ToLower(p), `\windowsapps\python`) {
+					continue
+				}
 				pyExe = p
 				break
 			}
@@ -379,10 +407,6 @@ func CmdPy(out, errOut io.Writer, code, cwd string, scriptArgs []string, tail, m
 	duration := time.Since(start)
 	durStr := formatDuration(duration)
 
-	logBody := fmt.Sprintf("=== Python Eval: %s -\n=== CWD: %s\n\n=== CODE ===\n%s\n\n=== STDOUT ===\n%s\n\n=== STDERR ===\n%s\n\n=== Exit Code: %d ===\n",
-		pyExe, workDir, code, stdoutBuf.String(), stderrBuf.String(), retCode)
-	_ = os.WriteFile(logFile, []byte(logBody), 0644)
-
 	if maxLines <= 0 {
 		maxLines = 30
 	}
@@ -394,14 +418,21 @@ func CmdPy(out, errOut io.Writer, code, cwd string, scriptArgs []string, tail, m
 		vTag = fmt.Sprintf(" [%s]", vLabel)
 	}
 
+	writeLog := func() {
+		logBody := fmt.Sprintf("=== Python Eval: %s -\n=== CWD: %s\n\n=== CODE ===\n%s\n\n=== STDOUT ===\n%s\n\n=== STDERR ===\n%s\n\n=== Exit Code: %d ===\n",
+			pyExe, workDir, code, stdoutBuf.String(), stderrBuf.String(), retCode)
+		_ = os.WriteFile(logFile, []byte(logBody), 0644)
+	}
+
 	if retCode == 0 {
 		outLines := splitLines(stdoutBuf.String())
 		if len(outLines) == 0 {
-			fmt.Fprintf(out, "OK [exit 0, %s]%s Log: %s\n", durStr, vTag, logFile)
+			fmt.Fprintf(out, "OK [exit 0, %s]%s\n", durStr, vTag)
 		} else if len(outLines) <= maxLines {
 			fmt.Fprintf(out, "OK [exit 0, %s]%s\n", durStr, vTag)
 			fmt.Fprintln(out, strings.Join(outLines, "\n"))
 		} else {
+			writeLog()
 			sliceStart := len(outLines) - tail
 			if sliceStart < 0 {
 				sliceStart = 0
@@ -414,6 +445,7 @@ func CmdPy(out, errOut io.Writer, code, cwd string, scriptArgs []string, tail, m
 		return 0
 	}
 
+	writeLog()
 	fmt.Fprintf(out, "FAILED [exit %d, %s]%s Log: %s\n", retCode, durStr, vTag, logFile)
 	errLines := splitLines(stderrBuf.String())
 	if len(errLines) == 0 {

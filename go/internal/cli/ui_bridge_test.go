@@ -50,4 +50,10 @@ func TestBridgePatchAndHeredoc(t *testing.T) {
 	if pl3 == nil || pl3.kind != "commands" || len(pl3.commands) != 1 || !strings.Contains(pl3.commands[0].stdin, "line \"2\"") {
 		t.Fatalf("heredoc parsing failed: %+v", pl3)
 	}
+
+	pyDashHd := "```bash\nagentbox py - << 'EOF'\nprint(123)\nEOF\n```"
+	pl4 := extractBridgePayload(pyDashHd)
+	if pl4 == nil || pl4.kind != "commands" || len(pl4.commands) != 1 || pl4.commands[0].line != "agentbox py -" || pl4.commands[0].stdin != "print(123)" {
+		t.Fatalf("heredoc with '-' flag should not append duplicate --stdin: %+v", pl4)
+	}
 }

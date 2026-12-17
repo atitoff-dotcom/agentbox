@@ -477,7 +477,8 @@ func renderAgentboxProtocol(cfg *Config, targetDir string, withBridge bool) stri
 	} else {
 		b.WriteString("* **Session & Scope:** Initialize with `agentbox -C <dir>` if outside project root. Use `agentbox` exclusively for all file, search, git, and shell operations (`-t <target>` for remote hosts).\n")
 	}
-	b.WriteString("* **Safe Payloads:** Pass code and multi-line content via `--file <path>` or `-` (`--stdin`) (or `agentbox task <name> [args]`).\n")
+	b.WriteString("* **Safe Payloads (Zero Quote Escaping):** NEVER pass complex quotes or multi-line code inline (`agentbox py \"...\"` or `run \"python -c ...\"`). Use `# FIX:`, `# PATCH:`, `--file <path>`, or `<< 'EOF'` heredoc.\n")
+	b.WriteString("* **Strict CLI Only:** Never invoke `agentbox mcp` (removed); use only the commands listed below.\n")
 	b.WriteString("* **Read-Only (`(read-only)`):** Inspection commands only (`view`, `outline`, `get-fn`, `find-fn`, `refs`, `tree`, `grep`, `diff`, `git-*`, `sync pull`, `graphify-query`).\n\n")
 
 	b.WriteString("<!-- AGENTBOX_TARGETS_START -->\n")
